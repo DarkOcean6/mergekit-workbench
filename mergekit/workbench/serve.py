@@ -134,7 +134,11 @@ def command(folder,port,options,executable):
 def terminate(proc):
     try:
         os.killpg(proc.pid,signal.SIGTERM)
-        proc.wait(timeout=15)
+        proc.wait(timeout=12)
+        try:
+            os.killpg(proc.pid,signal.SIGKILL)
+        except ProcessLookupError:
+            pass
     except subprocess.TimeoutExpired:
         os.killpg(proc.pid,signal.SIGKILL)
         proc.wait()

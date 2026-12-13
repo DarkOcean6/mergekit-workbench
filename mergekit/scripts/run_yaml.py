@@ -3,6 +3,7 @@
 
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -39,6 +40,8 @@ def main(
     from mergekit.workbench.state import remember
     from mergekit.workbench.inspect_model import inspect
 
+    if re.search(r"(?<![a-zA-Z0-9])hf_[A-Za-z0-9]{20,}|https?://[^/\s]+:[^/\s]+@", config_source):
+        raise click.ClickException("Remove embedded credentials. Use hf auth login.")
     plugins.discover(method_dir)
     output = Path(out_path).resolve()
     root = Path(report_dir or (str(output)+".merge-report")).resolve()

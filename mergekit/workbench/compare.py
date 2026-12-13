@@ -10,6 +10,8 @@ from .serve import generate, server
 
 
 def compare(models,suite,output,port=8000,executable=None):
+    if int(suite.get("repeats",1)) < 1:
+        raise ValueError("repeats must be positive")
     if len(models)<2 or not suite["prompts"]:
         raise ValueError("Choose at least two models and a nonempty prompt list")
     folder = Path(output)
@@ -40,6 +42,9 @@ def compare(models,suite,output,port=8000,executable=None):
 
 
 def cli():
+    import signal
+    from .serve import exit_server
+    signal.signal(signal.SIGTERM, lambda *_:exit_server())
     p = argparse.ArgumentParser()
     p.add_argument("models",nargs="+")
     p.add_argument("--suite",required=True)

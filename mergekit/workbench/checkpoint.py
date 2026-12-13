@@ -15,6 +15,10 @@ def language(name):
     return "language_model." in name or name.startswith(("lm_head.", "model.layers.", "model.embed_tokens.", "model.norm."))
 
 
+def vocabulary(name):
+    return language(name) and name.endswith(("embed_tokens.weight","embed_tokens_per_layer.weight","lm_head.weight"))
+
+
 def unique(pairs):
     result = {}
     for key, value in pairs:
@@ -126,5 +130,5 @@ class Checkpoint:
             raise ValueError(f"Different tensor sets: {sorted(self.tensors.keys() ^ other.tensors.keys())[:5]}")
         for name, t in self.tensors.items():
             shape = other.tensors[name].shape
-            if shape != t.shape and not (align and name in (self.embed, self.head) and shape[1:] == t.shape[1:]):
+            if shape != t.shape and not (align and vocabulary(name) and shape[1:] == t.shape[1:]):
                 raise ValueError(f"Shape mismatch: {name}")

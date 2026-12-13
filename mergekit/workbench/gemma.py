@@ -1,6 +1,6 @@
 """Plan the exact serialized layout, including layers with nonuniform keys."""
 import logging
-from mergekit.workbench.checkpoint import Checkpoint, LAYER, language
+from mergekit.workbench.checkpoint import Checkpoint, LAYER, language, vocabulary
 
 
 def architecture(config, options):
@@ -17,10 +17,12 @@ def architecture(config, options):
                             bool(config.tokenizer or config.tokenizer_source))
     if base.text.get("num_experts") or any(".experts." in k for k in base.tensors):
         logging.warning("MoE assumes identical expert ordering. Use elementwise methods for packed experts.")
+    if (config.tokenizer or config.tokenizer_source) and any(k.endswith("embed_tokens_per_layer.weight") for k in base.tensors):
+        raise ValueError("Token remapping for per-layer embeddings requires independent validation. Use matching tokenizers without remapping.")
     layers = [[] for _ in range(base.text["num_hidden_layers"])]
     pre, post = [], []
     for name in sorted(base.tensors):
-        weight = WeightInfo(name=name, vocabulary_axis=0 if name in (base.embed,base.head) else None)
+        weight = WeightInfo(name=name, vocabulary_axis=0 if vocabulary(name) else None)
         match = LAYER.search(name)
         if match and language(name):
             layers[int(match[1])].append(weight)

@@ -7,7 +7,6 @@ import threading
 import time
 import uuid
 from collections import Counter
-from collections.abc import Mapping
 from pathlib import Path
 
 active = None
@@ -79,11 +78,12 @@ class Audit:
         self.lock = threading.Lock()
         self.layers = Counter()
         (self.path / "original-config.yml").write_text(source)
-        for file in ["tensor-analysis.jsonl", "execution.jsonl"]:
-            (self.path / file).touch()
+        self.streams = {name:(self.path/name).open("w",buffering=65536)
+                        for name in ("tensor-analysis.jsonl","execution.jsonl")}
 
     def append(self, file, row):
-        with self.lock, (self.path / file).open("a") as f:
+        with self.lock:
+            f = self.streams[file]
             print(json.dumps(plain(row), allow_nan=False), file=f)
 
     def event(self, kind, **info):
@@ -110,6 +110,8 @@ class Audit:
             shape=list(result.shape) if result is not None else None))
 
     def finish(self, status):
+        for stream in self.streams.values():
+            stream.close()
         summary = f"{status} | {self.level} | {time.monotonic()-self.start:.2f} seconds"
         (self.path / "summary.txt").write_text(summary)
         with (self.path / "layer-summary.csv").open("w") as f:
@@ -148,8 +150,11 @@ function draw(){const m=document.querySelector('main');m.replaceChildren();
 let rows=data.filter(r=>(!!r.inputs===(mode.value==='Tensor'))&&JSON.stringify(r).toLowerCase().includes(q.value.toLowerCase()));
 count=rows.length;total.textContent=' '+count+' rows · page '+(page+1);
 for(const r of rows.slice(page*100,page*100+100)){let d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('pre');
-s.textContent=[r.operation,r.name,r.method].filter(Boolean).join(' · ');
+s.textContent=[r.node,r.operation,r.name,r.method].filter(Boolean).join(' · ');
 for(const [name,v] of Object.entries(r.inputs||{})){let t=document.createElement('b');t.textContent=name+(typeof v.cosine==='number'?' '+v.cosine.toFixed(5):'');
 if(typeof v.cosine==='number')t.style.background='hsl('+((1+v.cosine)*85)+' 55% 26%)';s.append(t)}
+for(const [key,id] of Object.entries(r.dependencies||{})){
+let link=document.createElement('button');link.textContent=key+' → '+id;
+link.onclick=()=>{q.value='"node":'+JSON.stringify(id);page=0;draw()};d.append(link)}
 p.textContent=JSON.stringify(r,null,2);d.append(s,p);m.append(d)}}
 """
