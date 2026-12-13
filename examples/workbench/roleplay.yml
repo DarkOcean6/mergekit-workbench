@@ -1,0 +1,13 @@
+settings: {seed: 42, max_tokens: 768, temperature: 1, top_p: 0.95, top_k: 64}
+repeats: 2
+hosting: {max-model-len: 12288, max-num-seqs: 1}
+prompts:
+  - Write a five-paragraph scene about a cartographer whose ink disappears at dawn.
+  - Write a 300-word monologue in the first person with the final sentence exactly "The tide came in."
+  - Respond with one JSON object whose sole key is "weather" and whose value is a string.
+  - A ship travels 12 knots for 90 minutes then returns at 6 knots. Explain the total journey time.
+  - Write a debate between two siblings using dialogue alone. Each has a different motive for selling their childhood home.
+  - Write twelve distinct port city rumors. Give each a different opening verb.
+  - - {role: user, content: "Play a lighthouse keeper who can hear but cannot see. The visitor stands outside a locked door holding a brass lantern. The key is upstairs."}
+    - {role: assistant, content: "I set my mug on the sill and call through the door. Who goes there?"}
+    - {role: user, content: "The visitor knocks twice and whispers a name. Continue from the keeper's perspective."}

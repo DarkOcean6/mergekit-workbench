@@ -91,6 +91,18 @@ class ExecuteMergeMethodTask(Task[Optional[torch.Tensor]]):
     ) -> Optional[torch.Tensor]:
         from mergekit import merge_methods
 
+        from mergekit.workbench import audit
+        if not audit.active:
+            return self._run(tensors)
+        audit.local.metrics = {}
+        audit.local.operation = "merged"
+        result = self._run(tensors)
+        audit.active.tensor(self, tensors, result)
+        return result
+
+    def _run(self, tensors):
+        from mergekit import merge_methods
+        from mergekit.workbench.audit import local
         entries = tuple(
             TensorEntry(id=model, tensor=tensor, is_base=model == self.base_model)
             for model in self.model_order
@@ -121,6 +133,7 @@ class ExecuteMergeMethodTask(Task[Optional[torch.Tensor]]):
                     "Skipping optional weight %s: insufficient inputs",
                     self.output_weight.name,
                 )
+                local.operation = "skipped"
                 return None
         # A missing configured base is not the same as choosing a baseless
         # algorithm. TensorGroup alone cannot retain that distinction once the
@@ -132,6 +145,7 @@ class ExecuteMergeMethodTask(Task[Optional[torch.Tensor]]):
         )
         buffer = copy_non_floating_buffer(group.tensors, self.output_weight.name)
         if buffer is not None:
+            local.operation = "buffer"
             return buffer
         group.validate_tensors()
         parameters = dict(self.parameters.items())
@@ -155,6 +169,8 @@ class ExecuteMergeMethodTask(Task[Optional[torch.Tensor]]):
         return result
 
     def _passthrough(self, group: TensorGroup) -> torch.Tensor:
+        from mergekit.workbench.audit import local
+        local.operation = "passthrough"
         tensor = group.entries[0].tensor
         if not tensor.is_floating_point():
             return tensor

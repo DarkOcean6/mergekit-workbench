@@ -1,0 +1,3 @@
+operations:
+  - {component: mlp, layers: [33], operation: replace}
+  - {component: self_attn.v_proj, layers: [25], operation: replace}

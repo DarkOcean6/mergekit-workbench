@@ -30,6 +30,7 @@ class MergeOptions(BaseModel, frozen=True):
     trust_remote_code: bool = False
     random_seed: Optional[int] = None
     lazy_unpickle: bool = False
+    language_only_merge: bool = False
     write_model_card: bool = True
     safe_serialization: bool = True
     verbosity: int = 0

@@ -481,7 +481,19 @@ class Executor:
                 arguments[name] = value
                 del value
 
+            from mergekit.workbench import audit
             res = task.execute(**arguments)
+            if audit.active:
+                prefix = str(id(task_handle._universe)) + "/"
+                audit.active.event(
+                    type(task).__name__,
+                    name=getattr(task, "tensor_name", None) or getattr(task,"tensor",None)
+                         or getattr(getattr(task,"output_weight",None),"name",None),
+                    node=prefix + str(task_handle._index),
+                    model=getattr(task,"model",None),
+                    dtype=getattr(task,"dtype",None),
+                    dependencies={k: prefix+str(v._index) for k,v in task_handle.arguments().items()},
+                )
             del arguments
             res = self._move_tensors(res, self.storage_device)
 

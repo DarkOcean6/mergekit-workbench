@@ -74,6 +74,10 @@ def get_architecture_info(
     if not models:
         raise ValueError("No models referenced in config")
 
+    if any(str(m.config(trust_remote_code=options.trust_remote_code).model_type).startswith("gemma4") for m in models):
+        from mergekit.workbench.gemma import architecture
+        return architecture(config, options)
+
     model_arch_info = [
         arch_info_for_config(m.config(trust_remote_code=options.trust_remote_code))
         for m in models

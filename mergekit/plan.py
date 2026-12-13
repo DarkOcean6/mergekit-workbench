@@ -194,6 +194,14 @@ class MergePlanner:
 
         tensor_merge_method = self._method
         base_model = cfg_reader.base_model
+        from mergekit.workbench.checkpoint import language
+        copy_base = self.options.language_only_merge and not language(weight.name)
+        if copy_base:
+            if not base_model or base_model not in models:
+                raise ValueError("Language-only merge requires an explicit base model")
+            weights_in = [weights_in[models.index(base_model)]]
+            models = [base_model]
+            tensor_merge_method = merge_methods.get("passthrough")
         global_params, tensor_params = resolve_parameters(
             tensor_merge_method.spec,
             tensor_name=weight.name,
@@ -205,10 +213,13 @@ class MergePlanner:
 
         gather_tensors = GatherTensors(
             weight_info=ImmutableMap(data=dict(zip(models, weights_in))),
-            dtype=self.config.dtype,
+            dtype=None if copy_base else self.config.dtype,
             device=self.options.device if self.options.read_to_gpu else None,
         )
 
+        if copy_base:
+            # Bypass per-model scale parameters for exact component copies.
+            tensor_params = ImmutableMap(data={base_model: ImmutableMap(data={"scale": None})})
         tensor_input_task = gather_tensors
         if self._tokenizer_task and weight.vocabulary_axis is not None:
             token_cfg = {}
@@ -338,6 +349,7 @@ class MergePlanner:
         """Plan the merge to be streamed to disk, returning a list of tasks."""
         self._plan()
 
+        from mergekit.workbench.checkpoint import language
         writer_task = TensorWriterTask(
             out_path=out_path,
             max_shard_size=self.options.out_shard_size,
@@ -354,7 +366,8 @@ class MergePlanner:
                     writer_task=writer_task,
                     clone=self.options.clone_tensors,
                     optional=weight.optional,
-                    dtype=weight.force_dtype or self.config.out_dtype,
+                    dtype=None if self.options.language_only_merge and not language(weight.name)
+                    else weight.force_dtype or self.config.out_dtype,
                 )
             )
         finalize = FinalizeModel(

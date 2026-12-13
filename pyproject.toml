@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mergekit"
-description = "Tools for merging pre-trained large language models"
+description = "MergeKit Workbench — local merge inspection, tensor surgery and model evaluation"
 readme = "README.md"
 license = { text = "LGPL-3.0-only" }
 version = "0.1.5"
 authors = [{ name = "Charles Goddard", email = "chargoddard@gmail.com" }]
 requires-python = ">=3.10"
 dependencies = [
+    "PyYAML>=6",
     "torch>=2.0.0",
     "tqdm>=4.67.1,<5",
     "click>=8.2.1,<9",
@@ -30,15 +31,24 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gui = []
+serve = ["vllm"]
 dev = ["ruff==0.14.2", "pre-commit>=4.2.0,<5"]
 test = ["pytest>=8.4.0,<9"]
 evolve = ["ray", "cma", "lm_eval", "wandb"]
 
 [project.urls]
-repository = "https://github.com/cg123/mergekit"
+repository = "https://github.com/DarkOcean6/mergekit-workbench"
 
 
 [project.scripts]
+mergekit-methods = "mergekit.workbench.plugins:cli"
+mergekit-inspect = "mergekit.workbench.inspect_model:cli"
+mergekit-transplant = "mergekit.workbench.surgery:cli"
+mergekit-host = "mergekit.workbench.serve:cli"
+mergekit-chat = "mergekit.workbench.serve:chat"
+mergekit-compare = "mergekit.workbench.compare:cli"
+mergekit-ui = "mergekit.workbench.dashboard:cli"
 mergekit-yaml = "mergekit.scripts.run_yaml:main"
 mergekit-legacy = "mergekit.scripts.legacy:main"
 mergekit-layershuffle = "mergekit.scripts.layershuffle:main"
@@ -53,6 +63,8 @@ mergekit-multi = "mergekit.scripts.multimerge:main"
 [tool.setuptools]
 packages = [
     "mergekit",
+    "mergekit.workbench",
+    "mergekit.custom_methods",
     "mergekit.io",
     "mergekit.merge_methods",
     "mergekit.moe",
@@ -66,7 +78,7 @@ packages = [
     "mergekit._data.chat_templates",
 ]
 include-package-data = true
-package-data = { "mergekit._data.architectures" = [
+package-data = { "mergekit.workbench" = ["panel.html"], "mergekit._data.architectures" = [
     "*.json",
 ], "mergekit._data.chat_templates" = [
     "*.jinja",

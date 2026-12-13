@@ -24,19 +24,29 @@ def resolve_parameter(
     t: float = 0,
     model: Optional[ModelReference] = None,
 ) -> Any:
-    for scope in settings:
+    from mergekit.workbench import audit
+    settings = tuple(settings)
+    def trace(value, source, configured):
+        if audit.active:
+            audit.active.event("parameter", name=tensor_name, parameter=parameter.name,
+                               model=model, configured=configured, resolved=value, source=source, t=t)
+        return value
+
+    for i, scope in enumerate(settings):
         if scope is not None and parameter.name in scope:
             value = evaluate_setting(
                 tensor_name, scope[parameter.name], t, validate=parameter.validate
             )
             if value is not None:
-                return value
+                offset = len(settings) - i
+                source = {1:"global",2:"module",3:"slice",4:"model"}.get(offset, "input")
+                return trace(value, source, scope[parameter.name])
     if parameter.required:
         location = f"{model}.{tensor_name}" if model is not None else tensor_name
         raise RuntimeError(
             f"Missing required parameter {parameter.name} for {location}"
         )
-    return parameter.validate(parameter.default)
+    return trace(parameter.validate(parameter.default), "default", parameter.default)
 
 
 def resolve_parameters(
