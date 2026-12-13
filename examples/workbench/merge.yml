@@ -1,0 +1,9 @@
+merge_method: linear
+models:
+  - model: ./model-a
+    parameters: {weight: 0.6}
+  - model: ./model-b
+    parameters: {weight: 0.4}
+parameters: {normalize: true}
+dtype: float32
+out_dtype: bfloat16
