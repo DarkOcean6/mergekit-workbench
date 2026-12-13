@@ -11,6 +11,7 @@ version = "0.1.5"
 authors = [{ name = "Charles Goddard", email = "chargoddard@gmail.com" }]
 requires-python = ">=3.10"
 dependencies = [
+    "PyYAML>=6",
     "torch>=2.0.0",
     "tqdm>=4.67.1,<5",
     "click>=8.2.1,<9",
@@ -30,6 +31,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gui = []
+serve = ["vllm"]
 dev = ["ruff==0.14.2", "pre-commit>=4.2.0,<5"]
 test = ["pytest>=8.4.0,<9"]
 evolve = ["ray", "cma", "lm_eval", "wandb"]
@@ -39,6 +42,13 @@ repository = "https://github.com/cg123/mergekit"
 
 
 [project.scripts]
+mergekit-methods = "mergekit.workbench.plugins:cli"
+mergekit-inspect = "mergekit.workbench.inspect_model:cli"
+mergekit-transplant = "mergekit.workbench.surgery:cli"
+mergekit-host = "mergekit.workbench.serve:cli"
+mergekit-chat = "mergekit.workbench.serve:chat"
+mergekit-compare = "mergekit.workbench.compare:cli"
+mergekit-ui = "mergekit.workbench.dashboard:cli"
 mergekit-yaml = "mergekit.scripts.run_yaml:main"
 mergekit-legacy = "mergekit.scripts.legacy:main"
 mergekit-layershuffle = "mergekit.scripts.layershuffle:main"
@@ -53,6 +63,8 @@ mergekit-multi = "mergekit.scripts.multimerge:main"
 [tool.setuptools]
 packages = [
     "mergekit",
+    "mergekit.workbench",
+    "mergekit.custom_methods",
     "mergekit.io",
     "mergekit.merge_methods",
     "mergekit.moe",

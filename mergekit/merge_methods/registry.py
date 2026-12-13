@@ -32,6 +32,9 @@ def register(method: MergeMethod) -> None:
 
 
 def get(name: str) -> MergeMethod:
+    from mergekit.workbench.plugins import discover
+    if name not in _METHODS:
+        discover()
     try:
         return _METHODS[name]
     except KeyError:
@@ -39,6 +42,8 @@ def get(name: str) -> MergeMethod:
 
 
 def registered_methods() -> Tuple[MergeMethod, ...]:
+    from mergekit.workbench.plugins import discover
+    discover()
     """Return the methods currently available by name."""
     return tuple(_METHODS.values())
 
