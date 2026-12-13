@@ -481,7 +481,11 @@ class Executor:
                 arguments[name] = value
                 del value
 
+            from mergekit.workbench import audit
             res = task.execute(**arguments)
+            if audit.active:
+                audit.active.event(type(task).__name__, name=getattr(task, "tensor_name", None),
+                                   dependencies={k: type(v).__name__ for k,v in task.arguments().items()})
             del arguments
             res = self._move_tensors(res, self.storage_device)
 
