@@ -78,7 +78,7 @@ packages = [
     "mergekit._data.chat_templates",
 ]
 include-package-data = true
-package-data = { "mergekit._data.architectures" = [
+package-data = { "mergekit.workbench" = ["panel.html"], "mergekit._data.architectures" = [
     "*.json",
 ], "mergekit._data.chat_templates" = [
     "*.jinja",

@@ -1,0 +1,83 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>MergeKit Workbench</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0c121c;color:#e4ebf5;font:15px/1.55 system-ui}
+header,nav,main,footer{margin:auto;max-width:1280px;padding:18px 3%}
+header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}
+strong{font-size:21px;letter-spacing:-.7px}strong span,small,output{color:#8dcffc}small{font-size:13px}
+nav{border-block:1px solid #253549;padding-block:10px}main{display:grid;grid-template-columns:2fr 1fr;gap:20px}
+article,aside{min-width:0;padding:22px;background:#131e2d;border:1px solid #293950;border-radius:14px}
+label{display:block;color:#b9c9dc;margin:12px 0 6px}textarea,input,select,button{background:#0b1421;border:1px solid #34475f;color:inherit;border-radius:7px;padding:10px;font:inherit;max-width:100%}
+textarea,input:not([type=checkbox]),select{width:100%}textarea,pre{font:14px/1.55 monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{resize:vertical}
+button{cursor:pointer;font-weight:550}button:hover{border-color:#75bbfa}button.active,.primary{background:#a6daff;color:#092038}h2{margin:0 0 12px;font-size:21px}
+pre{max-height:420px;overflow:auto}#error{color:#ffbf9c}aside{align-self:start}#stop{color:#ffbf9c}section[hidden]{display:none}
+@media(max-width:800px){main{grid-template-columns:1fr}article,aside{padding:14px}}
+</style>
+<header><strong><span>◇</span> MergeKit Workbench</strong><div class=row><output id=status>Connecting</output><button id=stop>Stop task</button></div></header>
+<nav></nav><main><article><div id=error role=alert></div>
+<section data-title="Merge">
+<h2>Merge workspace</h2>
+<details><summary>Build a configuration from model paths</summary>
+<label>Sources, one per line<textarea id=sources rows=3></textarea></label>
+<label>Base model (optional)<input id=base></label><label>Method<select id=method></select></label>
+<div id=fields></div><button id=build>Replace model and parameter sections</button></details>
+<label>Merge YAML<textarea spellcheck=false id=yml rows=12>merge_method: linear
+models:
+  - model: ./model-a
+    parameters: {weight: 0.6}
+  - model: ./model-b
+    parameters: {weight: 0.4}
+dtype: bfloat16</textarea></label>
+<div class=row><label>Import YAML<input id=file type=file></label><button id=save>Export YAML</button></div>
+<label>New output directory<input id=out value="./merged-model"></label>
+<label>Analysis<select id=analysis><option>basic</option><option>detailed</option><option>exhaustive</option></select></label>
+<div class=row><label><input type=checkbox id=cuda> CUDA</label><label><input type=checkbox id=language> Preserve base multimodal weights</label></div>
+<div class=row><button id=inspect>Preflight</button><button class=primary id=merge>Run merge</button><button id=report>Download latest session report</button></div>
+</section>
+<section data-title="Host" hidden><h2>Local model server</h2><output id=address></output>
+<label>Model directory<input id=folder></label><button id=recent>Use last completed merge</button>
+<label>vLLM options · JSON<textarea id=opts rows=8></textarea></label>
+<div class=row><button id=host class=primary>Start server</button><button id=store>Export preset</button><button id=reveal>Reveal key</button><button id=hide>Hide key</button></div>
+<label>Import preset<input type=file id=preset></label><pre id=secret></pre><small>Stop the running server before applying new settings. Server logs appear in the launch terminal.</small></section>
+<section data-title="Playground" hidden><h2>Playground</h2>
+<label>Sampling settings<textarea id=sampling rows=3>{"temperature":1,"top_p":0.95,"top_k":64,"max_tokens":1024}</textarea></label>
+<pre id=history></pre><label>Message<textarea id=prompt rows=6></textarea></label>
+<div class=row><button id=send class=primary>Send</button><button id=clear>Clear conversation</button><button id=export>Export chat</button></div><pre id=metrics></pre></section>
+<section data-title="Compare" hidden><h2>Sequential comparison</h2>
+<label>Model directories, one per line<textarea id=models rows=4></textarea></label>
+<label>Test suite<textarea id=suite rows=9>settings: {temperature: 1, seed: 42, max_tokens: 512}
+prompts:
+  - Write a scene about a cartographer returning to a flooded city.</textarea></label>
+<label>New results directory<input id=results value="./comparison"></label><button id=compare class=primary>Run suite</button></section>
+<section data-title="Surgery" hidden><h2>Tensor surgery</h2>
+<label>Base directory<input id=original></label><label>Donors, one per line<textarea id=donors rows=3></textarea></label>
+<label>Operations<textarea id=operations rows=8>operations:
+  - {component: mlp, layers: [33], operation: replace}
+  - {component: self_attn.v_proj, layers: [25], operation: replace}</textarea></label>
+<label>New checkpoint directory<input id=dest value="./transplant"></label>
+<div class=row><button id=preview>Preview selection</button><button class=primary id=apply>Transplant and verify</button></div></section>
+</article>
+<aside><small>LOCAL RESOURCES</small><pre id=resources></pre><small>LAST COMPLETED MERGE</small><pre id=last></pre><small>TASK LOG</small><pre id=logs></pre></aside></main>
+<script>
+const $=id=>document.getElementById(id),val=id=>$(id).value,lines=id=>val(id).split(/\n/).map(x=>x.trim()).filter(Boolean),json=id=>JSON.parse(val(id));
+const token=location.hash.slice(1);let methods={},messages=[];
+async function api(name,b={}){let r=await fetch('/'+name,{method:'POST',headers:{'X-Session':token,'Content-Type':'application/json'},body:JSON.stringify(b)});if(r.status===403)throw Error('Use the full session URL printed in your terminal.');let data=await r.json();if(!r.ok)throw Error(data);return data}
+function bind(id,fn,event='onclick'){$(id)[event]=async()=>{try{$('error').textContent='';await fn()}catch(e){$('error').textContent=e.message}}}
+function download(name,body){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+for(const s of document.querySelectorAll('section')){let b=document.createElement('button');b.textContent=s.dataset.title;b.className=s.hidden?'':'active';document.querySelector('nav').append(b);b.onclick=()=>{document.querySelectorAll('section').forEach(x=>x.hidden=x!==s);document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b))}}
+function fields(){$('fields').replaceChildren();for(const p of methods[val('method')]||[]){let l=document.createElement('label'),i=document.createElement('input');l.textContent=p.name+' · '+p.scope+' '+p.kind;i.placeholder=p.scope!=='shared'?'[0.6, 0.4]':p.required?'required':p.default;l.append(i);$('fields').append(l)}}
+bind('method',fields,'onchange');
+bind('build',async()=>{$('yml').value=await api('build',{yaml:val('yml'),base:val('base'),models:lines('sources'),method:val('method'),fields:methods[val('method')].map((p,i)=>({...p,value:document.querySelectorAll('#fields input')[i].value}))})});
+for(let a of ['merge','inspect'])bind(a,()=>api(a,{yaml:val('yml'),output:val('out'),analysis:val('analysis'),language:$('language').checked,cuda:$('cuda').checked}));
+for(let [f,t] of [['file','yml'],['preset','opts']])bind(f,async()=>{$(t).value=await $(f).files[0].text()},'onchange');
+bind('save',()=>download('merge.yml',val('yml')));bind('store',()=>download('preset.json',val('opts')));
+bind('report',async()=>download('report.html',await api('report')));
+bind('stop',()=>api('stop'));bind('host',()=>api('host',{folder:val('folder'),opts:json('opts')}));
+bind('recent',()=>{$('folder').value=$('last').textContent});bind('reveal',async()=>{$('secret').textContent=await api('key')});bind('hide',()=>{$('secret').textContent=''});
+bind('send',async()=>{let next=[...messages,{role:'user',content:val('prompt')}];$('send').disabled=true;try{let {text,...m}=await api('chat',{messages:next,settings:json('sampling')});messages=[...next,{role:'assistant',content:text}];$('history').textContent=messages.map(x=>x.role+' · '+x.content).join('\n\n');$('prompt').value='';$('metrics').textContent=JSON.stringify(m,null,2)}finally{$('send').disabled=false}});
+bind('clear',()=>{messages=[];$('history').textContent=$('metrics').textContent=''});bind('export',()=>download('chat.json',JSON.stringify(messages,null,2)));
+bind('compare',()=>api('compare',{models:lines('models'),yaml:val('suite'),output:val('results')}));
+for(let a of ['preview','apply'])bind(a,()=>api('surgery',{base:val('original'),models:lines('donors'),yaml:val('operations'),output:val('dest'),dry:a==='preview'}));
+async function poll(){try{let d=await api('state');$('status').textContent=d.status;if(d.status!=='Ready')$('secret').textContent='';$('last').textContent=d.last;$('resources').textContent=d.gpu+'\nLoad '+d.load.toFixed(2)+'\n'+d.memory+'\nDisk free '+(d.free/2**30).toFixed(1)+' GiB';$('logs').textContent=d.logs.join('\n');$('logs').scrollTop=$('logs').scrollHeight}finally{setTimeout(poll,3000)}}
+async function init(){let d=await api('init');$('folder').value=d.folder;$('opts').value=JSON.stringify(d.opts,null,2);$('address').textContent='http://127.0.0.1:'+d.port+'/v1';poll();methods=await api('methods');for(let m of Object.keys(methods).sort())$('method').add(new Option(m,m));$('method').value='linear';fields()}
+init().catch(e=>$('error').textContent=e.message)
+</script></html>

@@ -143,13 +143,17 @@ def terminate(proc):
 
 
 @contextmanager
-def server(folder,port=8000,options=None,executable=None,timeout=900):
+def server(folder,port=8000,options=None,executable=None,timeout=900,cancel=None):
     args = command(folder,port,options or {},executable or os.getenv("MERGEKIT_VLLM","vllm"))
     key = "mk-"+secrets.token_urlsafe(32)
+    if cancel and cancel.is_set():
+        raise InterruptedError("Start cancelled")
     proc = subprocess.Popen(args,env=dict(os.environ,VLLM_API_KEY=key),start_new_session=True)
     try:
         deadline = time.monotonic()+timeout
         while proc.poll() is None:
+            if cancel and cancel.is_set():
+                raise InterruptedError("Start cancelled")
             try:
                 model = authenticate(port,key)
             except (OSError,ValueError,IndexError,KeyError):
